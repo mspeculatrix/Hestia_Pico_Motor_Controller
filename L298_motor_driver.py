@@ -71,10 +71,10 @@ class Side:
 	RIGHT: int = const(0b000011)
 
 
-class L298MotorController:
+class L298MotorDriver:
 	"""
-	Main class for 2-channel motor controller board based on the L298
-	controller IC.
+	Main class for 2-channel motor driver board based on the L298 controller IC
+	logic.
 	"""
 
 	def __init__(
@@ -169,10 +169,7 @@ class L298MotorController:
 		"""
 		The dir param contains a 6-bit value, as defined in the Direction class.
 		"""
-		# Unless a 'STOP' is requested, save the requested direction as the
-		# direction state.
-		if dir != Direction.DIR_STOP:
-			self._direction_state = dir  # keep internally for later use
+		self._direction_state = dir  # keep internally for later use
 
 		# Apply masks to get values for left and right motors.
 		# We need bits 2 & 3 for the left motor. AND with mask to get ride of

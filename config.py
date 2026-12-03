@@ -10,6 +10,8 @@ class Config:
 	Basic configuration constants and default values.
 	"""
 
+	VERSION: str = '0.1.6'
+
 	wlan: None | WLAN = None  # Will be populated by main.py
 	WIFI_SSID: str = 'Minerva'  # Your wifi SSID goes here
 	WIFI_PASS: str = 'CezanneZola'  # Your super-secret wifi password goes here
@@ -25,11 +27,15 @@ class Config:
 	MOTOR_L_PWM: Pin = Pin(2)
 	MOTOR_L_IN1: Pin = Pin(4)
 	MOTOR_L_IN2: Pin = Pin(6)
+	MOTOR_L_ENC_S1: int = 15  # Encoder signal 1
+	MOTOR_L_ENC_S2: int = 14  # Encoder signal 2
 	MOTOR_L_DEF_CAL: float = 1.0
 
 	MOTOR_R_PWM: Pin = Pin(3)
 	MOTOR_R_IN3: Pin = Pin(5)
 	MOTOR_R_IN4: Pin = Pin(7)
+	MOTOR_R_ENC_S1: int = 13  # Encoder signal 1
+	MOTOR_R_ENC_S2: int = 12  # Encoder signal 2
 	MOTOR_R_DEF_CAL: float = 0.6  # Right motor is much faster on my machine
 
 	# The value (0-255) that will be given to the L298MotorController instance
@@ -39,7 +45,7 @@ class Config:
 
 	# Periods (in ms) to perform reversing and turning when carrying out
 	# obstacle avoidance manoeuvres.
-	AVOID_REV_TIME: int = 1500
+	AVOID_REV_TIME: int = 800
 	AVOID_TURN_TIME: int = 800
 
 	# Flags used to indicate the source of an incoming message - WebSocket

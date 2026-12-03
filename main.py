@@ -22,10 +22,9 @@ def run_ota_boot() -> None:
 	"""
 	wlan = network.WLAN(network.STA_IF)
 	try:
-		# Certain routines in oita.py will raise exceptions if the OTA update
+		# Certain routines in ota.py will raise exceptions if the OTA update
 		# process fails in awkward ways.
 
-		# network.country('FR')
 		# Clear any lingering CYW43 / lwIP state from a previous soft-reset
 		if wlan.active():
 			wlan.disconnect()
@@ -67,8 +66,10 @@ def run_ota_boot() -> None:
 				print('OTA:UPDATED_REBOOTING')
 				time.sleep_ms(200)
 				machine.reset()
+				Config.ota_status = 'UPDATED'
 			print('OTA:FIRMWARE_OK')
-			Config.ota_status = 'OK'
+			if Config.ota_status != 'UPDATED':
+				Config.ota_status = 'FIRMWARE_OK'
 		else:  # if offline, skip OTA and boot normally
 			print(f'OTA:WARNING:UPDATE_SKIPPED:WIFI_STATUS_{wlan.status()}')
 			Config.ota_status = 'SKIPPED'

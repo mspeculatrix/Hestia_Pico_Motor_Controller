@@ -11,6 +11,16 @@
     ],
     "python.analysis.extraPaths": [
         "~/.micropico-stubs/included",
+		".typings/micropython-rp2-stubs",
         "."
-    ]
+    ],
+
+	"[python]": {
+		"editor.defaultFormatter": "charliermarsh.ruff",
+		"editor.formatOnSave": true,
+		"editor.codeActionsOnSave": {
+			"source.fixAll.ruff": "explicit",
+			"source.organizeImports.ruff": "explicit"
+		}
+	},
 }

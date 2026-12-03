@@ -13,7 +13,8 @@ import pathlib
 
 FILES: list[str] = [
 	'config.py',
-	'hestia.py',
+	'encoders.py',
+	'app.py',
 	'ws_server.py',
 	'sensors.py',
 	'L298_motor_controller.py',

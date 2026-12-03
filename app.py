@@ -20,8 +20,9 @@ from machine import I2C, UART, Pin
 from micropython import const
 
 from config import LED, Config
-from L298_motor_controller import Direction, L298MotorController, Side
-from sensors import Sensors  # Needed only if using sensors
+from encoders import MotionCounters
+from L298_motor_driver import Direction, L298MotorDriver, Side
+from sensors import Sensors
 from ssd1306 import SSD1306  # Needed only if using I2C OLED panel
 
 # ==============================================================================
@@ -51,7 +52,7 @@ RIGHT: int = const(1)
 SERIAL_MSG: int = const(0b01)
 WS_MSG: int = const(0b10)
 
-MOTORCTRL = L298MotorController(
+MOTORCTRL = L298MotorDriver(
 	Config.MOTOR_L_PWM,
 	Config.MOTOR_L_IN1,
 	Config.MOTOR_L_IN2,
@@ -66,11 +67,10 @@ GPIO: list[Pin] = [
 	Pin(9),
 	Pin(10),
 	Pin(11),
-	Pin(12),
-	Pin(13),
-	Pin(14),
-	Pin(15),
 ]
+
+enc_count_L: int = 0
+enc_count_R: int = 0
 
 # Initialize WebSocket server with credentials and port.
 # We'll assign callback functions later.
@@ -93,6 +93,12 @@ comm_port: UART = UART(
 # ==============================================================================
 # SENSORS
 # ==============================================================================
+
+counters: MotionCounters = MotionCounters(
+	a1_pin=15, a2_pin=14, b1_pin=13, b2_pin=12, pull=Pin.PULL_UP
+)
+
+
 def sensor_isr(pin: Pin) -> None:
 	"""
 	ISR for when a digital proximity sensor triggers an interrupt by going low.
@@ -107,7 +113,6 @@ def sensor_isr(pin: Pin) -> None:
 		sensors.add_trigger_flag(sensors.RIGHT_TRIGGERED)
 
 
-# Sensor registers & state
 sensors: Sensors = Sensors(
 	Config.PROX_SENSOR_L,
 	Config.PROX_SENSOR_R,
@@ -127,9 +132,10 @@ oled_i2c = I2C(
 )
 # Create display instance
 display: SSD1306 = SSD1306(oled_i2c, Config.SSD1306_I2C_ADDR)
-# Assign certain messages to specific lines
+# Assign certain message types to specific lines
 DISP_CMD_LN: int = const(2)
-DISP_STAT_LN: int = const(4)
+DISP_STAT_LN: int = const(5)
+DISP_VERS_LN: int = const(6)
 DISP_IP_LN: int = const(7)
 
 
@@ -153,25 +159,25 @@ async def execute_action(
 	# Example decision tree
 	if left and right:
 		# Both triggered: Head-on collision risk
-		await avoidance_manoeuvre('random')
-		action = 'RANDOM'
+		await avoidance_manoeuvre('rev_random')
+		action = 'AVD_RND'
 		msg['sensors'] = 'L:R'
 
 	elif left:
 		# Only left triggered -> Obstacle on left, veer/turn right
-		await avoidance_manoeuvre('left')
-		action = 'LEFT'
+		await avoidance_manoeuvre('rev_left')
+		action = 'AVD_LEFT'
 		msg['sensors'] = 'L'
 
 	elif right:
 		# Only right triggered -> Obstacle on right, veer/turn left
-		await avoidance_manoeuvre('right')
-		action = 'RIGHT'
+		await avoidance_manoeuvre('rev_right')
+		action = 'AVD_RIGHT'
 		msg['sensors'] = 'R'
 
 	elif analogue:
-		await avoidance_manoeuvre('random')
-		action = 'RANDOM'
+		await avoidance_manoeuvre('rev_random')
+		action = 'AVD_RND'
 		msg['sensors'] = 'A'
 
 	# Resume previous motion after manoeuvre
@@ -191,9 +197,9 @@ async def avoidance_manoeuvre(dir: str) -> None:
 	MOTORCTRL.set_direction(Direction.REV_STR)
 	MOTORCTRL.set_speed(MOTORCTRL.speed['SP_SLOW'])
 	await asyncio.sleep_ms(Config.AVOID_REV_TIME)
-	if dir == 'left':
+	if dir == 'rev_left':
 		MOTORCTRL.set_direction(Direction.ROTATE_R)
-	elif dir == 'right':
+	elif dir == 'rev_right':
 		MOTORCTRL.set_direction(Direction.ROTATE_L)
 	elif dir == 'random':
 		if left_or_right() == LEFT:
@@ -321,7 +327,7 @@ async def handle_incoming_message(
 	'type', 'cmd' (which just echoes back the command received) and 'result'.
 	There may be other keys depending on the command.
 	"""
-	global MOTORCTRL, DISP_CMD_LN, display
+	global MOTORCTRL, DISP_CMD_LN, display, counters
 	response: dict[str, str | int | float] = {
 		'type': 'CMD',
 		'cmd': cmd_str,  # repeat back to sender
@@ -334,6 +340,8 @@ async def handle_incoming_message(
 	if cmd_str == 'STOP':
 		await sensors.action_done.wait()
 		MOTORCTRL.stop()
+		counters.save_counts()
+		response['a_count'], response['b_count'] = counters.stored_counts()
 		response['result'] = 'OK'
 	elif cmd_str == 'PARK':
 		await sensors.action_done.wait()
@@ -344,14 +352,16 @@ async def handle_incoming_message(
 	elif hasattr(Direction, cmd_str):
 		await sensors.action_done.wait()
 		MOTORCTRL.set_direction(getattr(Direction, cmd_str))
-		response['type'] = 'MOT'
+		counters.save_counts()
+		response['type'] = 'DIR'
+		response['a_count'], response['b_count'] = counters.stored_counts()
 		response['result'] = 'OK'
 
 	# SPEED
 	elif cmd_str in MOTORCTRL.speed:
 		await sensors.action_done.wait()
 		MOTORCTRL.set_speed(MOTORCTRL.speed[cmd_str])
-		response['type'] = 'MOT'
+		response['type'] = 'SPD'
 		response['result'] = 'OK'
 
 	# Configuration for use with configuration commands in the format:
@@ -390,12 +400,14 @@ async def handle_incoming_message(
 		response['sp_cal_r'] = MOTORCTRL.speed_cal_factor(Side.RIGHT)
 		response['sp_cal_l'] = MOTORCTRL.speed_cal_factor(Side.LEFT)
 		response['adc0_trigger'] = sensors.analogue_trigger(0)
+		response['version'] = Config.VERSION
 		response['result'] = 'OK'
 
 	elif cmd_str == 'STATUS':
 		response['type'] = 'STAT'
 		response['clients'] = len(ws_svr.clients)
 		response['ota'] = Config.ota_status
+		response['a_count'], response['b_count'] = counters.stored_counts()
 		response['result'] = 'OK'
 
 	elif cmd_str == 'IP':
@@ -548,6 +560,7 @@ async def main() -> None:
 
 	display.printstr_double(0, 0, 'HESTIA')
 	display.println(DISP_STAT_LN, f'OTA: {Config.ota_status}')
+	display.println(DISP_VERS_LN, f'v.{Config.VERSION}')
 
 	ip: str = ''
 
