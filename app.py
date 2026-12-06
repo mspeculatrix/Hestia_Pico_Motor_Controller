@@ -281,12 +281,21 @@ async def sensor_supervisor() -> None:
 		await sensors.action_done.wait()  # instant response if action_done set
 		# Check digital sensors via the flag register
 		triggered: int = sensors.read_and_clear_flag_register()
-		if triggered:  # has a non-zero value
+		# if triggered has a non-zero value, then one of the sensors fired
+		if triggered:
 			sensors.action_done.clear()
 			try:
-				# Analyse which sensor(s) fired
-				left = bool(triggered & sensors.LEFT_TRIGGERED)
-				right = bool(triggered & sensors.RIGHT_TRIGGERED)
+				# Analyse which sensor(s) fired. The triggered value anded with
+				# sensors.LEFT_TRIGGERED and sensors.RIGHT_TRIGGERED would tell
+				# us which sensor(s) caused interrupts. So we can just use the
+				# following two lines.
+				# left = bool(triggered & sensors.LEFT_TRIGGERED)
+				# right = bool(triggered & sensors.RIGHT_TRIGGERED)
+				# We should probably test whether those lines work okay. But
+				# for now, we're going to actually check the states of the two
+				# sensors, being in mind that these are effectively active high.
+				left: bool = bool(Config.PROX_SENSOR_L.value())
+				right: bool = bool(Config.PROX_SENSOR_R.value())
 				await execute_action(left=left, right=right)
 			finally:
 				# Reset 'idle' state even if an exception occurs

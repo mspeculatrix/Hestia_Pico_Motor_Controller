@@ -66,10 +66,8 @@ def run_ota_boot() -> None:
 				print('OTA:UPDATED_REBOOTING')
 				time.sleep_ms(200)
 				machine.reset()
-				Config.ota_status = 'UPDATED'
 			print('OTA:FIRMWARE_OK')
-			if Config.ota_status != 'UPDATED':
-				Config.ota_status = 'FIRMWARE_OK'
+			Config.ota_status = 'FIRMWARE_OK'
 		else:  # if offline, skip OTA and boot normally
 			print(f'OTA:WARNING:UPDATE_SKIPPED:WIFI_STATUS_{wlan.status()}')
 			Config.ota_status = 'SKIPPED'

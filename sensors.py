@@ -52,8 +52,11 @@ class Sensors:
 		self._adcs: list[ADCchannel] = [self._as0, self._as1, self._as2]
 		self._register: int = 0
 		self._isr: Callable = isr
-		self.ds0.irq(trigger=Pin.IRQ_FALLING, handler=self._isr)
-		self.ds1.irq(trigger=Pin.IRQ_FALLING, handler=self._isr)
+		# The proximity sensors I'm using are active low, but their signals are
+		# being buffered by a 74LVC14 inverter, therefore they are effectively
+		# active high
+		self.ds0.irq(trigger=Pin.IRQ_RISING, handler=self._isr)
+		self.ds1.irq(trigger=Pin.IRQ_RISING, handler=self._isr)
 		self.action_done = asyncio.Event()
 		self.action_done.set()  # idle at startup
 

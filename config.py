@@ -10,7 +10,7 @@ class Config:
 	Basic configuration constants and default values.
 	"""
 
-	VERSION: str = '0.1.6'
+	VERSION: str = '0.1.7'
 
 	wlan: None | WLAN = None  # Will be populated by main.py
 	WIFI_SSID: str = 'Minerva'  # Your wifi SSID goes here
