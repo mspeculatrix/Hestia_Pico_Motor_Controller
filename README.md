@@ -8,7 +8,7 @@ For more information on this, see the [L298_Motor_Controller.md](Documentation/L
 
 We're controlling this with a Raspberry Pi Pico 2W running MicroPython. The code auto-updates over-the-air, fetching new versions of files from a web server. After editing any Python files, go to the project directory in a terminal and run `./update.sh`.
 
-The project is also geared towards to my Pico Motor Control board.
+The project is also based around my Pico Motor Control board.
 
 ## INTERFACES
 
@@ -22,16 +22,14 @@ All incoming messages from these interfaces are chanelled through the `handle_in
 
 ## SENSORS
 
-You don't need to have any sensors attached to use this code. But it does include code for two types of sensor:
+- **Digital proximity sensors**: The code assumes a normally low/active high signal. The E18-D80NK sensors we're using are actually the inverse of this but we're feeding their signals through a 74LVC14 inverter to get clean signals regulated to 3.3V. So we've configured the code to generate an interrupt on a rising edge.
+- **Analogue sensors**: The board and code allow for three such sensors, about which they make a key assumption: that the sensor supplies an analogue signal that does not go above +3.3V. I'm using one of these sensors with a Sharp infrared rangefinder (the GP2Y0A21YK0F).
 
-- **Digital proximity sensors**: Both the board and the code assume sensors that produce a normally high signal at +5V (the board includes level shifting for compatibility with the Pico) and which switch low when the sensor comes within a predetermined distance from a sensor. This will generate an interrupt. What you do with that interrupt is up to you. As far as the board is concerned, the sensor has a 10k pullup on the digital output. The code & board provide for two of these sensors. I'm using the E18-D80NK.
-- **Analogue sensors**: The board and code allow for three such sensors, about which they make certain assumptions: that the sensor requires +5V power and supplies an analogue signal that does not go above +3.3V. If you use a sensor that produces a higher output voltage, you'll need to step it down somehow. I'm using one of these sensors with a Sharp infrared rangefinder (the GP2Y0A21YK0F).
-
-Information about the sensors I'm using is in the `Reference/Sensors/` folder. But, like I said, you don't have to use them. I've tried to indicate within the code which parts you can remove if not using sensors.
+Information about the sensors I'm using is in the `Reference/Sensors/` folder.
 
 ## OLED PANEL
 
-This is another optional element. On the board, I've broken out the I2C0 port to run an SSD1306 OLED panel. You could use it for other sensors or devices - or nothing. The code sets up the I2C port and imports my basic SSD1306 library - but again, these are optional.
+The I2C0 port is broken out to run an SSD1306 OLED panel. The code sets up the I2C port and imports my basic SSD1306 library.
 
 ## REPOSITORIES
 
